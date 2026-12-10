@@ -322,6 +322,14 @@ body{background-image:
 .cards-panel .hint .card-back-icon{color:#b58b61!important;text-shadow:0 2px #fff8e8}
 .cards-panel .hint.is-revealed{background:linear-gradient(150deg,#fffaf0,#f1e4d2)!important;border-color:#cdb18c!important}
 @media(prefers-reduced-motion:reduce){#home .hero-line{animation:none!important;opacity:1!important;transform:none!important}}
+
+.genre-subtext{min-height:15px;margin:3px 0 5px;color:var(--accent2);font-size:10px;font-weight:900;letter-spacing:.15em;text-transform:uppercase}
+.guess-request-card{cursor:pointer!important;transition:transform .18s ease,box-shadow .2s ease!important}
+.guess-request-card:active{transform:scale(.96)!important}
+.guess-request-card.is-requested{border-color:var(--accent)!important;box-shadow:0 0 0 2px color-mix(in srgb,var(--accent) 22%,transparent),0 4px 0 #eadfce!important}
+.hint-request-shake{animation:hintRequestShake .48s ease-in-out!important;border-color:var(--accent)!important}
+@keyframes hintRequestShake{0%,100%{transform:translateX(0) rotate(0)}15%{transform:translateX(-5px) rotate(-2deg)}30%{transform:translateX(5px) rotate(2deg)}45%{transform:translateX(-4px) rotate(-1deg)}60%{transform:translateX(4px) rotate(1deg)}75%{transform:translateX(-2px)}}
+@media(prefers-reduced-motion:reduce){.hint-request-shake{animation:none!important}}
 </style></head><body><main class="wrap">
 <header class="header"><div class="brand">💡 HINTS HAPPEN!</div><div class="badge" id="status">LOADING WORDS</div></header>
 <section id="home" class="screen active"><div class="panel">
@@ -362,7 +370,7 @@ body{background-image:
    <div class="play-top-right"><div class="timer-card"><span>TIME</span><b class="timer" id="clock">60</b><small id="wordProgress">1 / 5</small></div><button class="soundbtn" id="soundtoggleHint">🔊</button><button class="soundbtn" id="soundtoggleGuess" style="display:none">🔊</button></div>
    <div class="scoreboard-watermark" id="scoreboardBackdrop"></div>
   </div>
-  <div class="word-zone"><div class="word-caption" id="maskedCaption">YOUR SECRET WORD</div><div class="word-mask" id="secret">— — — — —</div><div class="muted" id="revealcount">Waiting for word selection…</div><div class="letterrow hide" id="letters"></div></div>
+  <div class="word-zone"><div class="word-caption" id="maskedCaption">YOUR SECRET WORD</div><div class="word-mask" id="secret">— — — — —</div><div class="genre-subtext" id="genreSubtext"></div><div class="muted" id="revealcount">Waiting for word selection…</div><div class="letterrow hide" id="letters"></div></div>
   <div class="play-content">
    <aside class="history-panel"><div class="history-heading"><span>💬 CHAT & GUESSES</span><small id="chatConnection">ROOM CHAT</small></div><div id="guessFeed" class="guess-feed"><div class="history-empty">Messages appear here…</div></div></aside>
    <section class="cards-panel"><div class="cards-heading"><span id="cardsHeading">HINT CARDS</span><small id="cardsSubheading">Tap a card to reveal</small></div><div class="cards" id="liveCards"></div><div class="word-feedback" id="wordFeedback">Waiting for the word chooser…</div></section>
@@ -504,6 +512,7 @@ async function loadWordDecks(){
  let roundActive=false,awaitingHint=true,turnStats={correct:0},roundStats=[],roundWins=[0,0],solvedTotals=[0,0];
  let matchDeck=[],sessionWords=[],sessionSaved=false,transitionActive=false,transitionType="",soundOn=true,leaving=false;
  let guestLetters=[],currentClue="",nextWordTimer=null,lastCorrectAdvanceKey="";
+ let requestedHintSet=new Set();
  const categoryEmoji={Animals:"🐾","Countries & Regions":"🌍",Food:"🍕",Places:"🗺️",Movies:"🎬",Bollywood:"🎞️",Series:"📺",Music:"🎵",Sports:"🏆"};
  function myIndex(){return role==="host"?0:1}
  function show(s){document.querySelectorAll(".screen").forEach(x=>x.classList.remove("active"));$(s).classList.add("active")}
@@ -652,19 +661,20 @@ async function fetchModeratedChat(messageId){
   if(role!=="host")return;word=String(w);category=String(cat);colorCat(category);sessionWords.push(word);
   hintSet=themedClues(word,category);while(hintSet.length<5)hintSet.push("A bonus clue: "+normalize(word).length+" letters — use your detective instincts!");
   hintSet=shuffle(hintSet).slice(0,5);revealed=[];revealedHints=[];revealedHintText={};guessHistory=[];guestLetters=Array(normalize(word).length).fill("");
-  secs=60;roundActive=true;awaitingHint=true;currentClue="";
+  secs=60;roundActive=true;awaitingHint=true;currentClue="";requestedHintSet=new Set();
   $("roundbadge").textContent="ROUND "+roundNo+"/"+TOTAL_ROUNDS+" · WORD "+wordInTurn+"/"+WORDS_PER_TURN;
   $("wordProgress").textContent=wordInTurn+" / "+WORDS_PER_TURN;
-  $("secret").textContent=word;$("revealcount").textContent="Flip a hint card to start the 60-second timer";$("maskedCaption").textContent="YOUR SECRET WORD";
+  $("secret").textContent=word;$("genreSubtext").textContent="GENRE · "+category;$("revealcount").textContent="First hint is ready · timer starts on Hint 2";$("maskedCaption").textContent="YOUR SECRET WORD";
   $("wordFeedback").textContent="Waiting for the word giver to flip a card…";$("clock").textContent="60";$("clock").classList.remove("low");
   $("guess").value="";$("guessBtn").disabled=true;$("missBtn").disabled=true;
   renderHostClues();renderBackCards("liveCards",hintSet.length);
   const data={type:"wordChosen",round:roundNo,guesserIndex:turnGuesser,giverIndex:turnGiver,wordInTurn:wordInTurn,cat:category,length:normalize(word).length,cardCount:hintSet.length};
   send(data);send({type:"wordSecret",word:word,clues:hintSet,category:category,wordInTurn:wordInTurn});
+  applyHintReveal(0,true);
   renderLocalRole()
  }
  function renderLocalRole(){if(myIndex()===turnGiver)renderHintScreen();else renderGuessScreen();show("playScreen")}
- function renderHintScreen(){if(myIndex()!==turnGiver)return;$("giverKicker").textContent="YOU ARE THE WORD GIVER";$("giverTitle").textContent="Choose a hint to reveal";$("giverHelp").textContent="You can see every hint. Tap one to flip it for both players.";$("maskedCaption").textContent="YOUR SECRET WORD";$("secret").textContent=word;$("revealcount").textContent=revealedHints.length+" of "+hintSet.length+" hints revealed";$("cardsHeading").textContent="YOUR HINT CARDS";$("cardsSubheading").textContent="Tap to reveal live";renderHostClues();renderGuessHistory();$("guessBtn").disabled=true;$("composerMeta").textContent="Waiting for "+names[turnGuesser]+" to guess";renderScoreboards(turnGuesser);show("playScreen")}
+ function renderHintScreen(){if(myIndex()!==turnGiver)return;$("giverKicker").textContent="YOU ARE THE WORD GIVER";$("giverTitle").textContent="Choose a hint to reveal";$("giverHelp").textContent="Tap a requested hint number to reveal it for both players.";$("maskedCaption").textContent="YOUR SECRET WORD";$("secret").textContent=word;$("genreSubtext").textContent="GENRE · "+category;$("revealcount").textContent=revealedHints.length+" of "+hintSet.length+" hints revealed · "+(timer?"timer running":"timer starts on Hint 2");$("cardsHeading").textContent="YOUR HINT CARDS";$("cardsSubheading").textContent="Tap to reveal live";renderHostClues();renderGuessHistory();$("guessBtn").disabled=true;$("composerMeta").textContent="Waiting for "+names[turnGuesser]+" to guess";renderScoreboards(turnGuesser);show("playScreen")}
  function pictureHintFor(w,c){
   const key=normalize(w);
   const known={FRANCE:["🗼","🥐","🇫🇷"],PARIS:["🗼","🥐","🚇"],ITALY:["🍕","🏛️","🇮🇹"],ROME:["🏛️","🍝","🇮🇹"],JAPAN:["🗻","🍣","🇯🇵"],TOKYO:["🗼","🚄","🇯🇵"],INDIA:["🕌","🪷","🇮🇳"],DELHI:["🕌","🚕","🇮🇳"],EGYPT:["🐫","🏜️","🔺"],CAIRO:["🐫","🔺","🏜️"],BRAZIL:["⚽","🌴","🇧🇷"],RIO:["🏖️","⚽","🇧🇷"],AUSTRALIA:["🦘","🏄","🇦🇺"],CANADA:["🍁","🏔️","🇨🇦"],USA:["🗽","🍔","🇺🇸"],NEWYORK:["🗽","🚕","🌆"],LONDON:["🎡","🚌","🇬🇧"],UNITEDKINGDOM:["🎡","👑","🇬🇧"],GREECE:["🏛️","🏝️","🇬🇷"],ATHENS:["🏛️","🏺","🇬🇷"],SWITZERLAND:["🏔️","🚞","🧀"],NEPAL:["🏔️","🥾","🇳🇵"],TIBET:["🏔️","🕉️","🧘"],MEXICO:["🌮","🎺","🇲🇽"],THAILAND:["🛕","🍜","🇹🇭"],SINGAPORE:["🦁","🌆","🇸🇬"],DUBAI:["🏙️","🐪","🇦🇪"],VENICE:["🛶","🌉","🇮🇹"],AMSTERDAM:["🚲","🌷","🇳🇱"],MACHUPICCHU:["🦙","⛰️","🏛️"],EVEREST:["🏔️","🥾","🧗"],TAJMAHAL:["🕌","💎","🇮🇳"],EIFFELTOWER:["🗼","🇫🇷","🥐"],GREATWALL:["🧱","🐉","🇨🇳"],PYRAMIDS:["🐫","🔺","🏜️"],COLLOSEUM:["🏟️","🏛️","🇮🇹"],COLISEUM:["🏟️","🏛️","🇮🇹"],BIGBEN:["🕰️","🇬🇧","🎡"],STATUEOFLIBERTY:["🗽","🌊","🇺🇸"]};
@@ -690,8 +700,34 @@ async function fetchModeratedChat(messageId){
   }).join("");
   el.querySelectorAll(".hint").forEach(b=>b.onclick=()=>revealHintCard(Number(b.dataset.i)));
  }
- function revealHintCard(i){if(myIndex()!==turnGiver||!roundActive||revealedHints.includes(i))return;if(role==="host")applyHintReveal(i);else send({type:"hintReveal",index:i})}
- function applyHintReveal(i){if(role!=="host"||!roundActive||revealedHints.includes(i))return;revealedHints.push(i);awaitingHint=false;revealRandom();const d={type:"cardReveal",index:i,hint:hintSet[i],revealed:revealedHints.slice(),letters:letterState(),cardCount:hintSet.length};send(d);renderCardReveal(d);sfx("hint");if(revealedHints.length===hintSet.length&&!guessHistory.some(x=>normalize(x)===normalize(word)))finishWord("hints");if(roundActive&&!timer)startClock()}
+ function revealHintCard(i){
+  if(!roundActive||revealedHints.includes(i))return;
+  if(myIndex()===turnGiver){if(role==="host")applyHintReveal(i);else send({type:"hintReveal",index:i})}
+  else{requestedHintSet.add(i);renderGuessHintCards();send({type:"hintRequest",index:i});$("wordFeedback").textContent="Requested Hint "+(i+1)+" · waiting for the revealer"}
+ }
+ function renderGuessHintCards(){
+  const el=$("liveCards");if(!el)return;
+  $("cardsHeading").textContent="CHOOSE A HINT";$("cardsSubheading").textContent="Tap a number to request it";
+  el.innerHTML=Array.from({length:hintSet.length||5},(_,i)=>{
+   const open=revealedHints.includes(i),asked=requestedHintSet.has(i);
+   return '<button class="hint guess-request-card '+(open?"is-revealed":"")+(asked?" is-requested":"")+'" data-i="'+i+'" '+(open?"disabled":"")+'><small>HINT '+(i+1)+'</small>'+(open?'<b>REVEALED</b>':asked?'<b>REQUESTED</b>':'<span class="card-back-icon">✦</span><b>TAP TO REQUEST</b>')+'</button>';
+  }).join("");
+  el.querySelectorAll(".guess-request-card:not(:disabled)").forEach(b=>b.onclick=()=>revealHintCard(Number(b.dataset.i)));
+ }
+ function notifyHintRequest(i){
+  const el=$("liveCards")?.querySelector('[data-i="'+i+'"]');
+  if(el){el.classList.remove("hint-request-shake");void el.offsetWidth;el.classList.add("hint-request-shake")}
+  if(navigator.vibrate)navigator.vibrate([90,45,120]);
+  $("wordFeedback").textContent="Player requested Hint "+(i+1)+" · tap it to reveal";
+ }
+ function applyHintReveal(i,initial=false){
+  if(role!=="host"||!roundActive||revealedHints.includes(i))return;
+  revealedHints.push(i);awaitingHint=false;revealRandom();requestedHintSet.delete(i);
+  const d={type:"cardReveal",index:i,hint:hintSet[i],revealed:revealedHints.slice(),letters:letterState(),cardCount:hintSet.length,timerStarted:revealedHints.length>=2};
+  send(d);renderCardReveal(d);sfx("hint");
+  if(revealedHints.length===hintSet.length&&!guessHistory.some(x=>normalize(x)===normalize(word)))finishWord("hints");
+  if(roundActive&&revealedHints.length>=2&&!timer)startClock();
+ }
  function chooseClue(){}
  function applyClue(){}
  function renderCardReveal(d){
@@ -708,19 +744,19 @@ async function fetchModeratedChat(messageId){
   $("wordFeedback").textContent="Hint "+(d.index+1)+": "+d.hint;currentClue=d.hint;
   if(myIndex()===turnGuesser){guestLetters=d.letters||guestLetters;renderGuestLetters();$("guess").disabled=false;$("guessBtn").disabled=false;$("composerMeta").textContent="Your guess is shared with both players"}
   renderGuessHistory();
-  if(chooser)el?.querySelectorAll(".hint:not(:disabled)").forEach(b=>b.onclick=()=>revealHintCard(Number(b.dataset.i)));
+  if(chooser)el?.querySelectorAll(".hint:not(:disabled)").forEach(b=>b.onclick=()=>revealHintCard(Number(b.dataset.i)));else renderGuessHintCards();
  }
  function renderGuessHistory(){const feed=$("guessFeed");if(!feed)return;const items=[...chatMessages.map(m=>({chat:true,t:m.time||0,m})),...guessHistory.map(g=>({chat:false,t:g.time||0,g}))].sort((a,b)=>a.t-b.t);if(!items.length){feed.innerHTML='<div class="history-empty">Messages appear here…</div>';return}feed.innerHTML=items.map(x=>x.chat?'<div class="guess-bubble chat-bubble"><small>'+escapeHtml(x.m.sender||"Player")+' · CHAT</small>'+escapeHtml(x.m.text)+'</div>':'<div class="guess-bubble '+(x.g.pending?"pending":x.g.correct?"good":"bad")+'"><small>GUESS'+(x.g.pending?" · SENDING":x.g.correct?" · CORRECT":" · WRONG")+'</small>'+escapeHtml(x.g.text)+'</div>').join("");feed.scrollTop=feed.scrollHeight;const plain=items.map(x=>x.chat?'💬 '+(x.m.sender||"Player")+': '+x.m.text:(x.g.pending?'… ':x.g.correct?'✓ ':'✗ ')+x.g.text).join("\n");$("historyHost").textContent=plain;$("historyGuest").textContent=plain}
  function letterState(){const compact=normalize(word),out=Array(compact.length).fill("");revealed.forEach(i=>out[i]=compact[i]);return out}
  function renderGuestLetters(){$("letters").innerHTML=guestLetters.map(x=>'<div class="letter '+(x?"open":"")+'">'+(x||"—")+'</div>').join("");if(myIndex()===turnGuesser){$("secret").textContent=guestLetters.map(x=>x||"—").join(" ")}}
  function renderGuessScreen(){
   if(myIndex()!==turnGuesser)return;
-  $("giverKicker").textContent="YOUR TURN TO GUESS";$("giverTitle").textContent="Find the hidden word";
+  $("giverKicker").textContent="YOUR TURN TO GUESS";$("giverTitle").textContent="Find the hidden word";$("genreSubtext").textContent="GENRE · "+category;
   $("giverHelp").textContent="Watch the hint cards flip, then send your best guess.";
   $("maskedCaption").textContent="HIDDEN WORD";
   $("secret").textContent=guestLetters.map(x=>x||"—").join(" ");
   $("clock").textContent=secs;$("wordProgress").textContent=wordInTurn+" / "+WORDS_PER_TURN;
-  renderGuestLetters();renderBackCards("liveCards",hintSet.length||5);renderGuessHistory();
+  renderGuestLetters();renderGuessHintCards();renderGuessHistory();
   $("guessBtn").disabled=true;
   $("composerMeta").textContent="Your guess box unlocks after the first hint";
   renderScoreboards(turnGuesser);show("playScreen");
@@ -777,8 +813,9 @@ async function fetchModeratedChat(messageId){
    else{$("secret").textContent=word||"YOUR WORD";renderHintScreen()}
    show("playScreen");return
   }
-  if(d.type==="wordSecret"){word=d.word;hintSet=d.clues||[];category=d.category||category;colorCat(category);if(myIndex()===turnGiver)renderHintScreen();return}
+  if(d.type==="wordSecret"){word=d.word;hintSet=d.clues||[];category=d.category||category;colorCat(category);$("genreSubtext").textContent="GENRE · "+category;if(myIndex()===turnGiver)renderHintScreen();else renderGuessHintCards();return}
   if(d.type==="cardReveal"){revealedHints=d.revealed||revealedHints;roundActive=true;awaitingHint=false;guestLetters=d.letters||guestLetters;renderCardReveal(d);if(myIndex()===turnGuesser){$("guess").disabled=false;$("guessBtn").disabled=false;$("composerMeta").textContent="Guess unlocked · tap 🎯 to submit"}return}
+  if(d.type==="hintRequest"){if(myIndex()===turnGiver)notifyHintRequest(Number(d.index));return}
   if(d.type==="chat"){if(d.message)appendChat(d.message);else if(d.messageId)fetchModeratedChat(d.messageId);return}if(d.type==="guessAck"){$("composerMeta").textContent=d.accepted?"Guess received · checking…":"Guess rejected · "+(d.reason||"not your turn yet");return}if(d.type==="guessBlocked"){$("composerMeta").textContent="Host blocked guess: "+d.reason;renderGuessHistory();return}if(d.type==="guessHistory"){guessHistory=d.history||[];renderGuessHistory();return}if(d.type==="guessProcessed"){const ix=guessHistory.findIndex(g=>d.id?g.id===d.id:g.pending&&g.text===d.text);if(ix>=0)guessHistory[ix]={...guessHistory[ix],correct:!!d.correct,pending:false,time:guessHistory[ix].time||Date.now()};else guessHistory.push({id:d.id,text:d.text,correct:!!d.correct,time:Date.now()});renderGuessHistory();$("wordFeedback").textContent=d.correct?"🎉 Guess confirmed correct!":"❌ Guess incorrect · a letter was revealed";$("composerMeta").textContent=d.correct?"Correct guess!":"Wrong guess · reveal another hint";return}
   if(d.type==="tick"){$("clock").textContent=d.secs;$("clock").classList.toggle("low",d.secs<=15);return}
   if(d.type==="wrong"){awaitingHint=false;guestLetters=d.letters||guestLetters;renderGuestLetters();renderWrongLocal(d);return}
@@ -787,7 +824,7 @@ async function fetchModeratedChat(messageId){
   if(d.type==="transition"){if(Number.isInteger(d.themeIndex))setMatchTheme(d.themeIndex,false);renderTransition(d);return}
   if(d.type==="matchEnd"){renderMatchEnd(d);return}
  }
- function hostMsg(d){if(!d||!d.type)return;if(d.type==="radioToggle"){toggleHostRadio();return}if(d.type==="radioNext"||d.type==="radioError"){if(radioTrack)radioSkipIds.add(radioTrack.uuid);hostRadioNext();return}if(d.type==="join"){names[1]=safeName(d.name||"Player 2");send({type:"players",names:names});$("wait").textContent=names[1]+" joined! Configure the match below.";$("hostConfig").classList.remove("hide");$("guestWait").classList.add("hide");setStatus("2/2 CONNECTED");renderLobbyPlayers();show("lobby");if(radioStarted)broadcastRadioState();return}if(d.type==="wordPick"){if(turnGiver===1&&wordChoices.some(x=>x.word===d.word))beginChosenWord(d.word,d.cat);return}if(d.type==="wordSecret"){word=d.word;hintSet=d.clues||[];category=d.category||category;renderGuessScreen();renderBackCards("liveCards",hintSet.length);show("playScreen");return}if(d.type==="wordChosen"){turnGuesser=d.guesserIndex;turnGiver=d.giverIndex;category=d.cat;colorCat(category);guestLetters=Array(d.length||0).fill("");roundActive=true;awaitingHint=true;renderBackCards("liveCards",d.cardCount||5);renderGuessScreen();show("playScreen");return}if(d.type==="cardReveal"){revealedHints=d.revealed||revealedHints;roundActive=true;awaitingHint=false;guestLetters=d.letters||guestLetters;renderCardReveal(d);if(myIndex()===turnGuesser){$("guess").disabled=false;$("guessBtn").disabled=false;$("composerMeta").textContent="Guess unlocked · tap 🎯 to submit"}return}if(d.type==="chat"){if(d.message)appendChat(d.message);else if(d.messageId)fetchModeratedChat(d.messageId);return}if(d.type==="guessHistory"){guessHistory=d.history||[];renderGuessHistory();return}if(d.type==="hintReveal"){if(turnGiver===1)applyHintReveal(Number(d.index));return}if(d.type==="guessResult"){if(d.wordInTurn===wordInTurn&&d.round===roundNo)applyGuessOutcome(String(d.text||"").trim().slice(0,40),!!d.correct,d.id);return}if(d.type==="guess"){const accepted=false;send({type:"guessAck",value:String(d.value||"").trim(),accepted,reason:"Guesser verifies locally"});return}if(d.type==="dismissCorrect"){if(d.wordInTurn===wordInTurn&&d.round===roundNo&&!nextWordTimer){advanceAfterCorrect();return}}if(d.type==="readyNext"){advanceTransition();return}}
+ function hostMsg(d){if(!d||!d.type)return;if(d.type==="radioToggle"){toggleHostRadio();return}if(d.type==="radioNext"||d.type==="radioError"){if(radioTrack)radioSkipIds.add(radioTrack.uuid);hostRadioNext();return}if(d.type==="join"){names[1]=safeName(d.name||"Player 2");send({type:"players",names:names});$("wait").textContent=names[1]+" joined! Configure the match below.";$("hostConfig").classList.remove("hide");$("guestWait").classList.add("hide");setStatus("2/2 CONNECTED");renderLobbyPlayers();show("lobby");if(radioStarted)broadcastRadioState();return}if(d.type==="wordPick"){if(turnGiver===1&&wordChoices.some(x=>x.word===d.word))beginChosenWord(d.word,d.cat);return}if(d.type==="wordSecret"){word=d.word;hintSet=d.clues||[];category=d.category||category;colorCat(category);$("genreSubtext").textContent="GENRE · "+category;if(myIndex()===turnGiver)renderHintScreen();else{renderGuessScreen();renderGuessHintCards()}show("playScreen");return}if(d.type==="wordChosen"){turnGuesser=d.guesserIndex;turnGiver=d.giverIndex;category=d.cat;colorCat(category);guestLetters=Array(d.length||0).fill("");roundActive=true;awaitingHint=true;renderBackCards("liveCards",d.cardCount||5);renderGuessScreen();show("playScreen");return}if(d.type==="cardReveal"){revealedHints=d.revealed||revealedHints;roundActive=true;awaitingHint=false;guestLetters=d.letters||guestLetters;renderCardReveal(d);if(myIndex()===turnGuesser){$("guess").disabled=false;$("guessBtn").disabled=false;$("composerMeta").textContent="Guess unlocked · tap 🎯 to submit"}return}if(d.type==="chat"){if(d.message)appendChat(d.message);else if(d.messageId)fetchModeratedChat(d.messageId);return}if(d.type==="guessHistory"){guessHistory=d.history||[];renderGuessHistory();return}if(d.type==="hintReveal"){if(turnGiver===1)applyHintReveal(Number(d.index));return}if(d.type==="hintRequest"){if(turnGiver===0)send({type:"hintRequestNotice",index:Number(d.index)});return}if(d.type==="hintRequestNotice"){if(myIndex()===turnGiver)notifyHintRequest(Number(d.index));return}if(d.type==="guessResult"){if(d.wordInTurn===wordInTurn&&d.round===roundNo)applyGuessOutcome(String(d.text||"").trim().slice(0,40),!!d.correct,d.id);return}if(d.type==="guess"){const accepted=false;send({type:"guessAck",value:String(d.value||"").trim(),accepted,reason:"Guesser verifies locally"});return}if(d.type==="dismissCorrect"){if(d.wordInTurn===wordInTurn&&d.round===roundNo&&!nextWordTimer){advanceAfterCorrect();return}}if(d.type==="readyNext"){advanceTransition();return}}
  $("hostBtn").onclick=()=>{if(!readName())return;show("hostSetup");$("makeRoom").classList.remove("hide");$("makeRoom").disabled=false;createRoom()};
  $("joinBtn").onclick=()=>{if(!readName())return;show("joinSetup");if(inviteRoom)$("roomInput").value=inviteRoom};
  $("makeRoom").onclick=()=>{if(peer){try{peer.destroy()}catch(e){}peer=null}conn=null;createRoom()};
