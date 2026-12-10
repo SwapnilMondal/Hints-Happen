@@ -694,7 +694,7 @@ async function fetchModeratedChat(messageId){
   const el=$("liveCards");if(!el)return;
   el.innerHTML=hintSet.map((h,i)=>{
    const open=revealedHints.includes(i);
-   const face=open?pictureHintMarkup(h):(h&&h.startsWith("PICTURE_HINT|")?'<span>🖼️ Picture clue ready</span>':'<span>'+escapeHtml(h)+'</span>');
+   const face=pictureHintMarkup(h);
    const requested=requestedHintSet.has(i);const tap=open?"":(requested?'<b class="hint-request-label">REQUESTED · YOUR CHOICE</b>':'<b class="muted">TAP TO REVEAL</b>');
    return '<button class="hint '+(open?"is-revealed":"")+'" data-i="'+i+'" '+(open||!roundActive?"disabled":"")+'><small>HINT '+(i+1)+(open?" · FLIPPED":" · YOUR VIEW")+'</small>'+face+tap+'</button>';
   }).join("");
