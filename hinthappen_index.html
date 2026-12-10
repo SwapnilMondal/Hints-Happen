@@ -330,7 +330,7 @@ body{background-image:
 .hint-request-shake{animation:hintRequestShake .48s ease-in-out!important;border-color:var(--accent)!important}
 @keyframes hintRequestShake{0%,100%{transform:translateX(0) rotate(0)}15%{transform:translateX(-5px) rotate(-2deg)}30%{transform:translateX(5px) rotate(2deg)}45%{transform:translateX(-4px) rotate(-1deg)}60%{transform:translateX(4px) rotate(1deg)}75%{transform:translateX(-2px)}}
 @media(prefers-reduced-motion:reduce){.hint-request-shake{animation:none!important}}
-</style></head><body><main class="wrap">
+.hint-request-label{display:inline-block;margin-top:7px;color:var(--accent2);font-size:9px;font-weight:900;letter-spacing:.08em}</style></head><body><main class="wrap">
 <header class="header"><div class="brand">💡 HINTS HAPPEN!</div><div class="badge" id="status">LOADING WORDS</div></header>
 <section id="home" class="screen active"><div class="panel">
 <div class="eyebrow">The two-phone word battle</div><div class="storybook-stage" role="img" aria-label="The original animated watercolor garden scene: a smiling little boy shows a recovering little girl a butterfly">
@@ -674,7 +674,7 @@ async function fetchModeratedChat(messageId){
   renderLocalRole()
  }
  function renderLocalRole(){if(myIndex()===turnGiver)renderHintScreen();else renderGuessScreen();show("playScreen")}
- function renderHintScreen(){if(myIndex()!==turnGiver)return;$("giverKicker").textContent="YOU ARE THE WORD GIVER";$("giverTitle").textContent="Choose a hint to reveal";$("giverHelp").textContent="Tap a requested hint number to reveal it for both players.";$("maskedCaption").textContent="YOUR SECRET WORD";$("secret").textContent=word;$("genreSubtext").textContent="GENRE · "+category;$("revealcount").textContent=revealedHints.length+" of "+hintSet.length+" hints revealed · "+(timer?"timer running":"timer starts on Hint 2");$("cardsHeading").textContent="YOUR HINT CARDS";$("cardsSubheading").textContent="Tap to reveal live";renderHostClues();renderGuessHistory();$("guessBtn").disabled=true;$("composerMeta").textContent="Waiting for "+names[turnGuesser]+" to guess";renderScoreboards(turnGuesser);show("playScreen")}
+ function renderHintScreen(){if(myIndex()!==turnGiver)return;$("giverKicker").textContent="YOU ARE THE WORD GIVER";$("giverTitle").textContent="Choose a hint to reveal";$("giverHelp").textContent="You can read every hint. Choose yourself whether to reveal a requested card.";$("maskedCaption").textContent="YOUR SECRET WORD";$("secret").textContent=word;$("genreSubtext").textContent="GENRE · "+category;$("revealcount").textContent=revealedHints.length+" of "+hintSet.length+" hints revealed · "+(timer?"timer running":"timer starts on Hint 2");$("cardsHeading").textContent="YOUR HINT CARDS";$("cardsSubheading").textContent="All hints visible · you decide what to reveal";renderHostClues();renderGuessHistory();$("guessBtn").disabled=true;$("composerMeta").textContent="Waiting for "+names[turnGuesser]+" to guess";renderScoreboards(turnGuesser);show("playScreen")}
  function pictureHintFor(w,c){
   const key=normalize(w);
   const known={FRANCE:["🗼","🥐","🇫🇷"],PARIS:["🗼","🥐","🚇"],ITALY:["🍕","🏛️","🇮🇹"],ROME:["🏛️","🍝","🇮🇹"],JAPAN:["🗻","🍣","🇯🇵"],TOKYO:["🗼","🚄","🇯🇵"],INDIA:["🕌","🪷","🇮🇳"],DELHI:["🕌","🚕","🇮🇳"],EGYPT:["🐫","🏜️","🔺"],CAIRO:["🐫","🔺","🏜️"],BRAZIL:["⚽","🌴","🇧🇷"],RIO:["🏖️","⚽","🇧🇷"],AUSTRALIA:["🦘","🏄","🇦🇺"],CANADA:["🍁","🏔️","🇨🇦"],USA:["🗽","🍔","🇺🇸"],NEWYORK:["🗽","🚕","🌆"],LONDON:["🎡","🚌","🇬🇧"],UNITEDKINGDOM:["🎡","👑","🇬🇧"],GREECE:["🏛️","🏝️","🇬🇷"],ATHENS:["🏛️","🏺","🇬🇷"],SWITZERLAND:["🏔️","🚞","🧀"],NEPAL:["🏔️","🥾","🇳🇵"],TIBET:["🏔️","🕉️","🧘"],MEXICO:["🌮","🎺","🇲🇽"],THAILAND:["🛕","🍜","🇹🇭"],SINGAPORE:["🦁","🌆","🇸🇬"],DUBAI:["🏙️","🐪","🇦🇪"],VENICE:["🛶","🌉","🇮🇹"],AMSTERDAM:["🚲","🌷","🇳🇱"],MACHUPICCHU:["🦙","⛰️","🏛️"],EVEREST:["🏔️","🥾","🧗"],TAJMAHAL:["🕌","💎","🇮🇳"],EIFFELTOWER:["🗼","🇫🇷","🥐"],GREATWALL:["🧱","🐉","🇨🇳"],PYRAMIDS:["🐫","🔺","🏜️"],COLLOSEUM:["🏟️","🏛️","🇮🇹"],COLISEUM:["🏟️","🏛️","🇮🇹"],BIGBEN:["🕰️","🇬🇧","🎡"],STATUEOFLIBERTY:["🗽","🌊","🇺🇸"]};
@@ -695,7 +695,7 @@ async function fetchModeratedChat(messageId){
   el.innerHTML=hintSet.map((h,i)=>{
    const open=revealedHints.includes(i);
    const face=open?pictureHintMarkup(h):(h&&h.startsWith("PICTURE_HINT|")?'<span>🖼️ Picture clue ready</span>':'<span>'+escapeHtml(h)+'</span>');
-   const tap=open?"":'<b class="muted">TAP TO REVEAL</b>';
+   const requested=requestedHintSet.has(i);const tap=open?"":(requested?'<b class="hint-request-label">REQUESTED · YOUR CHOICE</b>':'<b class="muted">TAP TO REVEAL</b>');
    return '<button class="hint '+(open?"is-revealed":"")+'" data-i="'+i+'" '+(open||!roundActive?"disabled":"")+'><small>HINT '+(i+1)+(open?" · FLIPPED":" · YOUR VIEW")+'</small>'+face+tap+'</button>';
   }).join("");
   el.querySelectorAll(".hint").forEach(b=>b.onclick=()=>revealHintCard(Number(b.dataset.i)));
