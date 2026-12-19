@@ -782,8 +782,8 @@ async function fetchModeratedChat(messageId){
  function finishWord(reason){if(!roundActive)return;roundActive=false;awaitingHint=false;if(timer){clearInterval(timer);timer=null}if(reason==="correct"){turnStats.correct++;solvedTotals[turnGuesser]++;sfx("good")}else sfx("bad");const d={type:"wordResult",reason:reason,answer:word,correct:reason==="correct",phrase:reason==="correct"?correctPhrases[Math.random()*correctPhrases.length|0]:"",turnCorrect:turnStats.correct,wordInTurn:wordInTurn,round:roundNo};send(d);send({type:"scoreUpdate",roundWins:roundWins,solvedTotals:solvedTotals});renderWordResult(d);if(reason!=="correct")nextWordTimer=setTimeout(()=>{nextWordTimer=null;if(wordInTurn<WORDS_PER_TURN)startWord();else completeTurn()},1800)}
  function advanceAfterCorrect(){if(role!=="host")return;const key=roundNo+"-"+turnGiver+"-"+wordInTurn;if(lastCorrectAdvanceKey===key)return;lastCorrectAdvanceKey=key;if(nextWordTimer){clearTimeout(nextWordTimer);nextWordTimer=null}if(wordInTurn<WORDS_PER_TURN)startWord();else completeTurn()}
  function renderWordResult(d){
-  const birthdayForMe=normalize(names[myIndex()]||"")==="RADS";
-  const birthdayLine=birthdayForMe?"Happy Birthday, Rads! 🎂💖":"";
+  const birthdayForMe=["RADS","RADHIKA"].includes(normalize(names[myIndex()]||""));
+  const birthdayLine=birthdayForMe?"Happy Birthday to you :)":"";
   const message=d.correct?"🎉 Correct! "+d.answer+" — "+(d.phrase||"Brilliant guess!")+(birthdayLine?" · "+birthdayLine:""):"⏰ "+(d.reason==="time"?"Time's up. ":d.reason==="hints"?"All hints revealed. ":"The word was ")+d.answer;
   $("wordFeedback").innerHTML=d.correct?'<div class="win-notice"><div class="win-emoji">🎊✨🏆</div><small>HINTS HAPPEN · CORRECT GUESS</small><strong>'+escapeHtml(d.answer)+'!</strong><p>'+escapeHtml(d.phrase||"Brilliant guess!")+(birthdayLine?'<p>'+escapeHtml(birthdayLine)+'</p>':"")+'</p><span>YOU CRACKED THE CLUE!</span></div>':escapeHtml(message);
   $("revealcount").textContent=d.correct?"Correct guess!":(d.reason==="time"?"Time expired":d.reason==="hints"?"All hints revealed":"Word revealed");$("maskedCaption").textContent="WORD REVEALED";$("secret").textContent=d.answer;
