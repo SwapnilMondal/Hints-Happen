@@ -394,7 +394,7 @@ body{background-image:
 const RADIO_API_MIRRORS=['https://de1.api.radio-browser.info','https://de2.api.radio-browser.info','https://nl1.api.radio-browser.info'];
 const RADIO_GENRES=[{name:'Lo-fi',tags:['lofi','lo-fi','lofi hip hop','chillhop','chill out']},{name:'Classical',tags:['classical','classical music','orchestral','instrumental classical']},{name:'Romantic Hindi Bollywood',tags:['bollywood','hindi','hindi songs','hindi romantic','romantic hindi','bollywood love songs','indian romantic']}];
 const radioAudio=document.getElementById('radioAudio');
-let radioStarted=false,radioMuted=true,radioTrack=null,radioStartAt=0,radioRole='none',radioConn=null,radioLoading=false,radioRequestId=0,radioPlayTimer=null,radioLastStation='',radioSkipIds=new Set(),radioLastErrorAt=0,selectedRadioGenre=0;
+let radioStarted=false,radioMuted=true,radioTrack=null,radioStartAt=0,radioRole='none',radioConn=null,radioLoading=false,radioRequestId=0,radioPlayTimer=null,radioLastStation='',radioSkipIds=new Set(),radioLastErrorAt=0,selectedRadioGenre=0,radioSwitchCount=0;
 const RADIO_VOLUME=0.16;
 function safeRadioTrack(raw){
  if(!raw||typeof raw!=='object')return null;
@@ -459,7 +459,7 @@ async function hostRadioStartRandom(){
   radioLoading=false;radioStarted=true;radioMuted=false;radioStartAt=Date.now()+2600;loadRadioTrack(station,radioStartAt);broadcastRadioState();
  }catch(e){if(request!==radioRequestId)return;radioLoading=false;radioStarted=false;radioMuted=true;updateRadioStatus(e.message||'Radio unavailable')}
 }
-function hostRadioNext(){if(radioRole==='guest'){if(radioConn?.open)radioConn.send({type:'radioNext'});return}hostRadioStartRandom()}
+function hostRadioNext(){if(radioRole==='guest'){if(radioConn?.open)radioConn.send({type:'radioNext'});return}radioSwitchCount++;const preferredGenre=radioSwitchCount%3===0?2:null;hostRadioStartRandom(preferredGenre)}
 function toggleHostRadio(){
  if(!radioStarted){hostRadioStartRandom();return}
  if(!radioMuted&&radioAudio.paused){radioAudio.volume=RADIO_VOLUME;radioAudio.muted=false;const p=radioAudio.play();if(p?.catch)p.catch(()=>updateRadioStatus('Tap 📻 again to enable audio'));return}
